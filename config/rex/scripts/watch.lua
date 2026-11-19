@@ -7,6 +7,7 @@
 --   1. Labels shell panes with their directory ("ai-toolbox/").
 --   2. Sends a macOS notification when a pane's program exits with an error.
 --   3. Saves each session's layout for the restore_layout action (actions.lua).
+--   4. Forwards Vite to a remote app that forwards a Laravel dev server.
 
 local TERMINAL = "com.superlogical.terminal"
 local SHELL = "com.superlogical.terminal.shell"
@@ -153,4 +154,132 @@ rex.on("terminal.child_exited", function(ctx, ev)
   notify(
     "Rex: " .. ((view and view.label) or "session"),
     string.format("%s exited %d", (b and b.label) or "A pane", ev.exit_code))
+end)
+
+-- 4. Vite alongside a Laravel forward ----------------------------------------
+
+-- A remote app that opens a localhost link forwards that one port, but a
+-- Laravel page then loads its assets from Vite's port, which nothing opens.
+-- When a remote app forwards a port held by a pane serving a Laravel app,
+-- have the same app forward that pane's Vite ports too. `artisan dev` hands
+-- over to a process runner, so the app is known by the artisan file in a
+-- server's directory, not by a process name. Only the app can listen on its
+-- own device, and opening a localhost URL is what makes it do so, so this
+-- opens a browser tab on Vite's page there. The app is opened again
+-- afterwards so it ends up in front, loaded now that its assets resolve;
+-- only the port is known, so that is its root and not the link first opened.
+local TUNNEL = "com.superlogical.tunnel"
+local opened = {}
+
+local function target_port(target)
+  local host, port = (target or ""):match("^(.-):(%d+)$")
+  if host == "localhost" or host == "127.0.0.1" then return tonumber(port) end
+end
+
+-- The device a remote client connects from. The desktop apps hold each
+-- forward on a connection of its own, which offers no actions, so a forward's
+-- owner has to be matched to the app window on the same device.
+local function device_of(c)
+  local p = c.principal
+  if not p or p.transport == "unix" then return nil end
+  return p.node or (p.remote_addr or ""):match("^(.*):%d+$") or c.client_id
+end
+
+-- The owner's device, and that device's app connections, busiest first: the
+-- window is attached to every session and a forward's connection to one.
+local function remote_apps_beside(owner)
+  local r = rex.call("client.list")
+  local clients = r and r.clients or {}
+  local device, by_id = nil, {}
+  for _, c in ipairs(clients) do
+    by_id[c.client_id] = device_of(c)
+    if c.client_id == owner then device = by_id[owner] end
+  end
+  local apps = {}
+  if device then
+    for _, c in ipairs(clients) do
+      if by_id[c.client_id] == device and c.info and c.info.kind == "app" then
+        apps[#apps + 1] = c
+      end
+    end
+    table.sort(apps, function(a, b) return #(a.session_ids or {}) > #(b.session_ids or {}) end)
+  end
+  return device, apps, by_id
+end
+
+-- Ask the device to open a URL, trying each of its connections until one
+-- that offers the action answers.
+local function open_on(apps, url)
+  for _, c in ipairs(apps) do
+    local res = rex.call("client.perform", {
+      client_id = c.client_id, action = "client.url.open", args = { url = url },
+    })
+    if res then return true end
+  end
+  return false
+end
+
+local function is_laravel_dir(dir)
+  local f = dir and io.open(dir .. "/artisan")
+  if f then f:close() return true end
+  return false
+end
+
+-- The Vite ports of the Laravel pane that holds `port`, if there is one.
+local function vite_ports_beside(session_id, blocks, port)
+  for _, b in ipairs(blocks) do
+    if b.creator_name == TERMINAL then
+      local r = rex.block.call(TERMINAL, "ports", { session_id = session_id, block_id = b.block_id })
+      local script = {}
+      local laravel = false
+      for _, p in ipairs(r and r.processes or {}) do
+        script[p.pid] = p.script or ""
+        if is_laravel_dir(p.cwd) then laravel = true end
+      end
+      local holds, vite = false, {}
+      for _, p in ipairs(r and r.ports or {}) do
+        if p.port == port then holds = true end
+        if (script[p.pid] or ""):match("/vite/bin/vite%.js$") then vite[p.port] = true end
+      end
+      if holds and laravel then return vite end
+    end
+  end
+  return {}
+end
+
+rex.on("block_owner_changed", function(ctx, ev)
+  if ev.reason ~= "create" or not ev.owner then return end
+  local sid = ctx.session_id
+  local info = rex.block.call(TUNNEL, "info", { session_id = sid, block_id = ev.block_id })
+  local port = info and info.flavor == "dial" and target_port(info.target)
+  if not port then return end
+  local device, apps, device_by_client = remote_apps_beside(ev.owner)
+  if not device or #apps == 0 then return end
+
+  local r = rex.session.list_blocks{ session_id = sid }
+  local blocks = r and r.blocks or {}
+  local wanted = vite_ports_beside(sid, blocks, port)
+  if not next(wanted) then return end
+
+  -- Skip what this device already forwards, including the forward handled here.
+  for _, b in ipairs(blocks) do
+    if b.creator_name == TUNNEL then
+      local t = rex.block.call(TUNNEL, "info", { session_id = sid, block_id = b.block_id })
+      if t and device_by_client[t.last_owner] == device then
+        wanted[target_port(t.target) or 0] = nil
+      end
+    end
+  end
+
+  local host = info.target:match("^(.-):%d+$")
+  local forwarded = false
+  for p in pairs(wanted) do
+    -- Two forwards made together would otherwise each open Vite.
+    local key = device .. ":" .. p
+    if not opened[key] or os.time() - opened[key] > 30 then
+      opened[key] = os.time()
+      if open_on(apps, "http://" .. host .. ":" .. p .. "/") then forwarded = true end
+    end
+  end
+  if forwarded then open_on(apps, "http://" .. host .. ":" .. port .. "/") end
 end)
