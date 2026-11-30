@@ -62,6 +62,8 @@ return {
         end
         return { "mago_format" }
       end,
+      -- rustfmt comes from the project's flake, like rust-analyzer.
+      rust = { "rustfmt" },
       scss = { "prettierd" },
       -- `terraform fmt` reading stdin. terraform-ls would do the same over
       -- LSP, but routing it through conform keeps one code path for
