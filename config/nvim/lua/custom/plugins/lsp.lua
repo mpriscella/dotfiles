@@ -232,6 +232,17 @@ return {
       phpactor = {},
       -- https://github.com/python-lsp/python-lsp-server
       pylsp = {},
+      -- https://rust-analyzer.github.io
+      -- Not installed globally: each Rust project's flake provides it (via
+      -- direnv) so it stays matched to that project's rustc. Check-on-save
+      -- runs clippy instead of `cargo check` so lints show as diagnostics.
+      rust_analyzer = {
+        settings = {
+          ["rust-analyzer"] = {
+            check = { command = "clippy" },
+          },
+        },
+      },
       -- https://github.com/swiftlang/sourcekit-lsp
       sourcekit = {},
       -- https://github.com/tailwindlabs/tailwindcss-intellisense

@@ -74,6 +74,8 @@
         pkgs.asciinema
         pkgs.asciinema-agg
         pkgs.bat
+        pkgs.cargo
+        pkgs.clippy
         pkgs.cmake
         pkgs-unstable.codex
         pkgs.delta
@@ -106,6 +108,9 @@
         pkgs.pnpm
         pkgs.prettierd
         pkgs.ripgrep
+        # Global stable Rust; per-project flakes (via direnv) override it on PATH.
+        pkgs.rustc
+        pkgs.rustfmt
         pkgs.sops
         pkgs.terraform
         pkgs.tuicr
@@ -115,6 +120,9 @@
         pkgs.yq
         pkgs.zig
       ];
+
+      # Binaries built with `cargo install`.
+      home.sessionPath = ["$HOME/.cargo/bin"];
 
       home.sessionVariables = {
         PAGER = "less";

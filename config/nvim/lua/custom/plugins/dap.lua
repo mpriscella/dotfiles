@@ -80,5 +80,20 @@ return {
         args = {},
       },
     }
+    -- Same lldb-dap adapter. Cargo's debug profile keeps debug info, so
+    -- `cargo build` (not --release) produces a debuggable binary.
+    dap.configurations.rust = {
+      {
+        name = "Launch binary",
+        type = "lldb",
+        request = "launch",
+        program = function()
+          return vim.fn.input("Path to executable: ", vim.fn.getcwd() .. "/target/debug/", "file")
+        end,
+        cwd = "${workspaceFolder}",
+        stopOnEntry = false,
+        args = {},
+      },
+    }
   end,
 }
