@@ -41,6 +41,15 @@
     # Manager).
     (lib.mkIf (!isDarwinModule) {
       nixpkgs.config.allowUnfree = true;
+
+      # On macOS codex is a Homebrew cask (nix-darwin/base.nix) so it can
+      # track upstream releases, which nixpkgs trails by weeks.
+      home.packages = [
+        (import inputs.nixpkgs-unstable {
+          inherit system;
+          config.allowUnfree = true;
+        }).codex
+      ];
     })
 
     {
@@ -63,12 +72,7 @@
         '';
       };
 
-      home.packages = let
-        pkgs-unstable = import inputs.nixpkgs-unstable {
-          inherit system;
-          config.allowUnfree = true;
-        };
-      in [
+      home.packages = [
         pkgs.ack
         pkgs.age
         pkgs.asciinema
@@ -77,7 +81,6 @@
         pkgs.cargo
         pkgs.clippy
         pkgs.cmake
-        pkgs-unstable.codex
         pkgs.delta
         pkgs.devcontainer
         pkgs.difftastic

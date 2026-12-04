@@ -60,7 +60,7 @@
     unstableOverlay = final: prev: let
       unstable = nixpkgs-unstable.legacyPackages.${prev.stdenv.hostPlatform.system};
     in {
-      inherit (unstable) mago tuicr;
+      inherit (unstable) tuicr;
     };
 
     overlays = [nix-packages.overlays.default unstableOverlay];
