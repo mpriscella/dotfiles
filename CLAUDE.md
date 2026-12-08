@@ -44,10 +44,17 @@ nvim-dev [files]
 
 **Codespaces / dev containers (home-manager):** `codespaces`, `codespaces-arm`
 
+Hosts are defined once, in the `darwinHosts` and `homeHosts` tables in
+`flake.nix`. The configurations, the checks and the devShell banner are
+derived from them. When you add or rename a host, also update this list and
+the README table: the `hosts-documented` check fails otherwise.
+
 ## Architecture
 
-- **flake.nix** - Entry point defining inputs, outputs, and all configurations.
-  Contains `mkDarwinConfiguration` and `mkHomeConfiguration` helper functions.
+- **flake.nix** - Entry point: inputs, the host tables, and the
+  `mkDarwinConfiguration` / `mkHomeConfiguration` helpers. Both helpers build
+  on `homeProfile`, the Home Manager module list shared by darwin and
+  standalone hosts.
 - **home-manager/home.nix** - The full workstation profile: `modules/core.nix`
   plus everything else (cloud tooling, sops, GPG, PHP, Rust, ...)
 - **home-manager/codespaces.nix** - Minimal alternative to `home.nix` (not

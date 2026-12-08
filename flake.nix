@@ -79,6 +79,48 @@
 
     overlays = [nix-packages.overlays.default unstableOverlay];
 
+    # Every configuration, in one table. The configurations, the checks and
+    # the devShell banner are derived from it, and the `hosts-documented`
+    # check fails if README.md or CLAUDE.md doesn't mention a host.
+    darwinHosts = {
+      "macbook-pro-m5" = {username = "mpriscella";};
+
+      # Personal laptop, used as an unattended agent worker.
+      "macbook-pro-m3" = {
+        username = "mpriscella";
+        extraModules = [./nix-darwin/agent-worker.nix];
+      };
+    };
+
+    homeHosts = {
+      "linux" = {
+        system = "x86_64-linux";
+        username = "mpriscella";
+      };
+      "linux-arm" = {
+        system = "aarch64-linux";
+        username = "mpriscella";
+      };
+
+      # Codespaces / dev containers: neovim plus a familiar shell, nothing
+      # that needs a secret or a signing key. install.sh selects these
+      # automatically when $CODESPACES is set. The username must match the
+      # container's user — `codespace` in the GitHub-provided images; add
+      # another entry here for a devcontainer that runs as `vscode` or `node`.
+      "codespaces" = {
+        system = "x86_64-linux";
+        username = "codespace";
+        homeModule = ./home-manager/codespaces.nix;
+      };
+      "codespaces-arm" = {
+        system = "aarch64-linux";
+        username = "codespace";
+        homeModule = ./home-manager/codespaces.nix;
+      };
+    };
+
+    hostList = hosts: nixpkgs.lib.concatStringsSep ", " (builtins.attrNames hosts);
+
     mkDarwinUser = {username}: {
       environment.shells = ["/run/current-system/sw/bin/fish"];
       # knownUsers (with a matching uid) is required for nix-darwin to actually
@@ -99,69 +141,54 @@
       email = "mpriscella@gmail.com";
     };
 
-    mkHomeConfiguration = {
-      system ? "aarch64-darwin",
-      username,
+    # A Home Manager profile as a list of modules: a darwin host's
+    # `home-manager.users` entry imports it, and a standalone configuration
+    # uses it as its module list.
+    homeProfile = {
       gpgSigningKey ? null,
-      isDarwinModule ? false,
-      homeDirectory ? null,
       # Top-level profile module. home.nix is the full workstation; the
       # codespaces profile swaps in a much smaller one (see
       # home-manager/codespaces.nix). They are alternatives, never combined.
       homeModule ? ./home-manager/home.nix,
       modules ? [],
-      extraSpecialArgs ? {},
-    }: let
-      calculatedHomeDirectory =
-        if homeDirectory != null
-        then homeDirectory
-        else if nixpkgs.lib.hasInfix "darwin" system
-        then "/Users/${username}"
-        else "/home/${username}";
+    }:
+      [
+        sops-nix.homeManagerModules.sops
+        homeModule
+        {_module.args = {inherit gpgSigningKey userConfig;};}
+      ]
+      ++ modules;
 
-      baseModules =
-        [
-          # Only set system metadata when not used as nix-darwin module
-          (nixpkgs.lib.optionalAttrs (!isDarwinModule) {
-            home.username = username;
-            home.homeDirectory = calculatedHomeDirectory;
-            home.stateVersion = "25.05";
-          })
-          sops-nix.homeManagerModules.sops
-          homeModule
-        ]
-        ++ modules;
-
-      baseExtraSpecialArgs =
-        {
-          inherit gpgSigningKey;
-          inherit userConfig;
-        }
-        // extraSpecialArgs;
-    in
-      if isDarwinModule
-      then
-        # When used as nix-darwin module, return module configuration directly
-        {
-          imports = baseModules;
-          _module.args = baseExtraSpecialArgs;
-        }
-      else
-        # When used standalone, wrap in homeManagerConfiguration
-        home-manager.lib.homeManagerConfiguration {
-          # Imported explicitly rather than taken from legacyPackages, because
-          # overlays can only be applied at import time. allowUnfree belongs
-          # here, not in a profile's `nixpkgs.config`: home-manager ignores
-          # that option whenever a `pkgs` is handed to it like this. (On macOS
-          # nix-darwin/base.nix sets it, and useGlobalPkgs passes it on.)
-          pkgs = import nixpkgs {
-            inherit system;
-            config.allowUnfree = true;
-            inherit overlays;
-          };
-          modules = baseModules;
-          extraSpecialArgs = baseExtraSpecialArgs;
+    mkHomeConfiguration = {
+      system,
+      username,
+      gpgSigningKey ? null,
+      homeModule ? ./home-manager/home.nix,
+    }:
+      home-manager.lib.homeManagerConfiguration {
+        # Imported explicitly rather than taken from legacyPackages, because
+        # overlays can only be applied at import time. allowUnfree belongs
+        # here, not in a profile's `nixpkgs.config`: home-manager ignores
+        # that option whenever a `pkgs` is handed to it like this. (On macOS
+        # nix-darwin/base.nix sets it, and useGlobalPkgs passes it on.)
+        pkgs = import nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+          inherit overlays;
         };
+        modules =
+          [
+            {
+              home.username = username;
+              home.homeDirectory =
+                if nixpkgs.lib.hasInfix "darwin" system
+                then "/Users/${username}"
+                else "/home/${username}";
+              home.stateVersion = "25.05";
+            }
+          ]
+          ++ homeProfile {inherit gpgSigningKey homeModule;};
+      };
 
     mkDarwinConfiguration = {
       system ? "aarch64-darwin",
@@ -188,58 +215,19 @@
             {
               home-manager.useGlobalPkgs = true;
               home-manager.useUserPackages = true;
-              home-manager.users.${username} = nixpkgs.lib.mkMerge [
-                (mkHomeConfiguration {
-                  inherit system username gpgSigningKey;
-                  isDarwinModule = true;
+              home-manager.users.${username} = {
+                imports = homeProfile {
+                  inherit gpgSigningKey;
                   modules = [./home-manager/darwin.nix];
-                })
-                {
-                  home.stateVersion = "25.05";
-                }
-              ];
+                };
+                home.stateVersion = "25.05";
+              };
             }
           ];
       };
   in {
-    darwinConfigurations = {
-      "macbook-pro-m5" = mkDarwinConfiguration {
-        username = "mpriscella";
-      };
-
-      # Personal laptop, used as an unattended agent worker.
-      "macbook-pro-m3" = mkDarwinConfiguration {
-        username = "mpriscella";
-        extraModules = [./nix-darwin/agent-worker.nix];
-      };
-    };
-
-    homeConfigurations = {
-      "linux-arm" = mkHomeConfiguration {
-        system = "aarch64-linux";
-        username = "mpriscella";
-      };
-      "linux" = mkHomeConfiguration {
-        system = "x86_64-linux";
-        username = "mpriscella";
-      };
-
-      # Codespaces / dev containers: neovim plus a familiar shell, nothing
-      # that needs a secret or a signing key. install.sh selects these
-      # automatically when $CODESPACES is set. The username must match the
-      # container's user — `codespace` in the GitHub-provided images; add
-      # another entry here for a devcontainer that runs as `vscode` or `node`.
-      "codespaces" = mkHomeConfiguration {
-        system = "x86_64-linux";
-        username = "codespace";
-        homeModule = ./home-manager/codespaces.nix;
-      };
-      "codespaces-arm" = mkHomeConfiguration {
-        system = "aarch64-linux";
-        username = "codespace";
-        homeModule = ./home-manager/codespaces.nix;
-      };
-    };
+    darwinConfigurations = nixpkgs.lib.mapAttrs (_: mkDarwinConfiguration) darwinHosts;
+    homeConfigurations = nixpkgs.lib.mapAttrs (_: mkHomeConfiguration) homeHosts;
 
     # Bootstrap a machine that already has Nix:
     #   nix run github:mpriscella/dotfiles#install [-- --build-only <config>]
@@ -299,7 +287,7 @@
           echo "  nvim-dev [files]                                 # Neovim with isolated config"
           echo ""
           echo "Available Nix Darwin configurations:"
-          echo "  macbook-pro-m5, macbook-pro-m3"
+          echo "  ${hostList darwinHosts}"
           echo ""
           echo ""
           echo "Home Manager commands:"
@@ -308,7 +296,7 @@
           echo "  home-manager switch --rollback                   # Rollback to previous config"
           echo ""
           echo "Available Home Manager configurations:"
-          echo "  linux, linux-arm, codespaces, codespaces-arm"
+          echo "  ${hostList homeHosts}"
           echo ""
           echo ""
           echo "Nix commands:"
@@ -344,33 +332,39 @@
             touch $out
           '';
 
-        linuxHome = mkHomeConfiguration {
-          system = system;
-          username = "mpriscella";
-        };
+        # The hosts built for this system. Darwin hosts are all aarch64-darwin.
+        here = hosts: nixpkgs.lib.filterAttrs (_: h: (h.system or "aarch64-darwin") == system) hosts;
+        darwinHere = here darwinHosts;
+        homeHere = here homeHosts;
 
-        macosChecks = nixpkgs.lib.optionalAttrs (nixpkgs.lib.hasInfix "darwin" system) (
-          nixpkgs.lib.mapAttrs (_: cfg: cfg.system) self.darwinConfigurations
-          // {
-            # Every darwin host shares one Home Manager profile; check one.
-            nvim-languages = let
-              cfg = self.darwinConfigurations."macbook-pro-m5".config;
-            in
-              nvimLanguagesCheck cfg.home-manager.users.${cfg.system.primaryUser}.home.path;
-          }
-        );
-        linuxChecks = nixpkgs.lib.optionalAttrs (nixpkgs.lib.hasInfix "linux" system) {
-          linux = linuxHome.activationPackage;
-          nvim-languages = nvimLanguagesCheck linuxHome.config.home.path;
-          codespaces =
-            (mkHomeConfiguration {
-              system = system;
-              username = "codespace";
-              homeModule = ./home-manager/codespaces.nix;
-            }).activationPackage;
-        };
+        # Home Manager profiles of the full workstation (home.nix) built for
+        # this system. They share one Neovim setup, so check the first. The
+        # Codespaces profile is left out: it has no PHP or Rust toolchain.
+        fullProfiles =
+          nixpkgs.lib.mapAttrsToList (
+            name: h: self.darwinConfigurations.${name}.config.home-manager.users.${h.username}.home.path
+          )
+          darwinHere
+          ++ nixpkgs.lib.mapAttrsToList (name: _: self.homeConfigurations.${name}.config.home.path)
+          (nixpkgs.lib.filterAttrs (_: h: !(h ? homeModule)) homeHere);
+
+        hostsDocumented = pkgs.runCommand "hosts-documented" {} ''
+          missing=0
+          for host in ${nixpkgs.lib.escapeShellArgs (builtins.attrNames (darwinHosts // homeHosts))}; do
+            for doc in README.md:${./README.md} CLAUDE.md:${./CLAUDE.md}; do
+              grep -qF "\`$host\`" "''${doc#*:}" \
+                || { echo "\`$host\` is missing from ''${doc%%:*}"; missing=1; }
+            done
+          done
+          [ "$missing" = 0 ] && touch $out
+        '';
       in
-        macosChecks // linuxChecks
+        nixpkgs.lib.mapAttrs (name: _: self.darwinConfigurations.${name}.system) darwinHere
+        // nixpkgs.lib.mapAttrs (name: _: self.homeConfigurations.${name}.activationPackage) homeHere
+        // nixpkgs.lib.optionalAttrs (fullProfiles != []) {
+          nvim-languages = nvimLanguagesCheck (builtins.head fullProfiles);
+        }
+        // {hosts-documented = hostsDocumented;}
     );
   };
 }

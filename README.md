@@ -94,6 +94,7 @@ nix flake show templates
 | Configuration    | System         | Username   |
 | ---------------- | -------------- | ---------- |
 | `macbook-pro-m5` | aarch64-darwin | mpriscella |
+| `macbook-pro-m3` | aarch64-darwin | mpriscella |
 
 ### Home Manager (Linux)
 

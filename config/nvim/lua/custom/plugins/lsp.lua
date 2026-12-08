@@ -214,14 +214,21 @@ return {
             formatting = {
               command = { "alejandra" },
             },
-            options = {
-              darwin = {
-                expr = '(builtins.getFlake ("git+file://" + toString ./.)).darwinConfigurations."macbook-pro-m5".options',
-              },
-              home_manager = {
-                expr = '(builtins.getFlake ("git+file://" + toString ./.)).homeConfigurations."linux".options',
-              },
-            },
+            -- Options come from the first host of each kind, whatever it's
+            -- called, so renaming a host in flake.nix doesn't break completion.
+            -- Any Home Manager host has every option this repo declares: the
+            -- only one that declares any, modules/identity.nix, is in all of
+            -- them.
+            options = (function()
+              local function first(kind)
+                return 'let c = (builtins.getFlake ("git+file://" + toString ./.)).' .. kind
+                  .. "; in c.${builtins.head (builtins.attrNames c)}.options"
+              end
+              return {
+                darwin = { expr = first("darwinConfigurations") },
+                home_manager = { expr = first("homeConfigurations") },
+              }
+            end)(),
           }
         },
       },
