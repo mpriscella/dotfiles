@@ -51,16 +51,30 @@
 
     forAllSystems = nixpkgs.lib.genAttrs systems;
 
-    # Packages taken from nixpkgs-unstable because they're broken in the
-    # pinned nixpkgs: the Rust *-sys crates there now link system libraries
-    # (oniguruma, libgit2, zstd) the package doesn't declare, so the build
-    # panics. Unstable has the fixed packages, prebuilt in cache.nixos.org.
-    # Done as an overlay so every `pkgs.<name>` reference picks it up. Drop
-    # an entry once the pinned nixpkgs builds it again.
+    # Packages taken from nixpkgs-unstable instead of the pinned nixpkgs. This
+    # overlay is the only place that decides a package's channel: modules
+    # always write `pkgs.<name>` and never import an input themselves. Each
+    # entry says why it's here and when to drop it.
     unstableOverlay = final: prev: let
-      unstable = nixpkgs-unstable.legacyPackages.${prev.stdenv.hostPlatform.system};
+      # One evaluation of nixpkgs-unstable per package set, with the base
+      # set's allowUnfree (codex is unfree).
+      unstable = import nixpkgs-unstable {
+        system = prev.stdenv.hostPlatform.system;
+        config.allowUnfree = prev.config.allowUnfree or false;
+      };
     in {
+      # Broken in the pinned nixpkgs: the Rust *-sys crates there now link
+      # system libraries (oniguruma, libgit2, zstd) the package doesn't
+      # declare, so the build panics. Drop once the pinned nixpkgs builds it.
       inherit (unstable) tuicr;
+
+      # The editor tracks unstable on purpose (the config uses new Neovim
+      # APIs as they land). Permanent.
+      inherit (unstable) neovim;
+
+      # nixpkgs trails upstream releases by weeks. Linux only: on macOS codex
+      # is a Homebrew cask (nix-darwin/base.nix). Permanent.
+      inherit (unstable) codex;
     };
 
     overlays = [nix-packages.overlays.default unstableOverlay];
@@ -120,10 +134,7 @@
 
       baseExtraSpecialArgs =
         {
-          inherit inputs;
           inherit gpgSigningKey;
-          inherit isDarwinModule;
-          inherit system;
           inherit userConfig;
         }
         // extraSpecialArgs;
@@ -139,10 +150,10 @@
         # When used standalone, wrap in homeManagerConfiguration
         home-manager.lib.homeManagerConfiguration {
           # Imported explicitly rather than taken from legacyPackages, because
-          # overlays can only be applied at import time. allowUnfree is set
-          # here too: home.nix requests it through home-manager's
-          # `nixpkgs.config` option, which home-manager ignores whenever a
-          # `pkgs` is handed to it like this.
+          # overlays can only be applied at import time. allowUnfree belongs
+          # here, not in a profile's `nixpkgs.config`: home-manager ignores
+          # that option whenever a `pkgs` is handed to it like this. (On macOS
+          # nix-darwin/base.nix sets it, and useGlobalPkgs passes it on.)
           pkgs = import nixpkgs {
             inherit system;
             config.allowUnfree = true;

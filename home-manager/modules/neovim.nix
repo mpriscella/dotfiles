@@ -1,16 +1,4 @@
-{
-  pkgs,
-  inputs,
-  system,
-  ...
-}: let
-  # neovim tracks nixpkgs-unstable directly rather than the pinned weekly
-  # nixpkgs snapshot used for everything else.
-  pkgs-unstable = import inputs.nixpkgs-unstable {
-    inherit system;
-    config.allowUnfree = true;
-  };
-
+{pkgs, ...}: let
   # Language servers, formatters and linters the editor runs. The binary each
   # one needs is declared in config/nvim/lua/custom/languages.lua, and the
   # `nvim-languages` flake check fails if one isn't on the profile's PATH.
@@ -60,7 +48,8 @@ in {
 
   home.packages =
     [
-      pkgs-unstable.neovim
+      # From nixpkgs-unstable, via the overlay in flake.nix.
+      pkgs.neovim
       # What the snacks pickers and grep shell out to.
       pkgs.fd
       pkgs.ripgrep

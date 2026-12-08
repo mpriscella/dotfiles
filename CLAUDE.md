@@ -95,6 +95,12 @@ this repo. Its `overlays.default` is applied in both config paths in
 Add a new custom package there rather than reintroducing a local `pkgs/`
 directory.
 
+Packages taken from nixpkgs-unstable (neovim, codex, ...) go through
+`unstableOverlay` in `flake.nix`, with a comment saying why and when to drop
+it. Modules always write `pkgs.<name>`. They never import a flake input
+themselves, and modules get no `inputs` or `system` argument. For platform
+checks, use `pkgs.stdenv.hostPlatform.isDarwin`.
+
 ## Key Conventions
 
 - All macOS configuration goes through nix-darwin, not standalone Home Manager

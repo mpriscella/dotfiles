@@ -22,8 +22,6 @@
 }: {
   imports = [./modules/core.nix];
 
-  nixpkgs.config.allowUnfree = true;
-
   identity.signing.enable = false;
 
   home.packages = [

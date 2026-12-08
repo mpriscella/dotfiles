@@ -1,10 +1,6 @@
 {
-  config,
   pkgs,
   lib,
-  inputs,
-  system,
-  isDarwinModule ? false,
   ...
 }: {
   imports = [
@@ -31,19 +27,11 @@
   ];
 
   config = lib.mkMerge [
-    # Only set nixpkgs config when not using nix-darwin (standalone Home
-    # Manager).
-    (lib.mkIf (!isDarwinModule) {
-      nixpkgs.config.allowUnfree = true;
-
-      # On macOS codex is a Homebrew cask (nix-darwin/base.nix) so it can
-      # track upstream releases, which nixpkgs trails by weeks.
-      home.packages = [
-        (import inputs.nixpkgs-unstable {
-          inherit system;
-          config.allowUnfree = true;
-        }).codex
-      ];
+    # On macOS codex is a Homebrew cask (nix-darwin/base.nix) so it can track
+    # upstream releases; elsewhere it comes from unstable via the overlay in
+    # flake.nix.
+    (lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+      home.packages = [pkgs.codex];
     })
 
     {

@@ -1,10 +1,9 @@
 {
   pkgs,
   lib,
-  system,
   ...
 }: let
-  isDarwin = lib.hasInfix "darwin" system;
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   pinentryPkg =
     if isDarwin
     then pkgs.pinentry_mac

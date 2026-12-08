@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  system,
   ...
 }: {
   # For the `cat` alias below.
@@ -114,7 +113,7 @@
 
   # macOS Homebrew paths, plus the Ghostty and Rex app bundles (their CLIs
   # live inside the bundles and are not symlinked onto the PATH at install).
-  home.sessionPath = lib.mkIf (lib.hasInfix "darwin" system) [
+  home.sessionPath = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin [
     "/opt/homebrew/bin"
     "/opt/homebrew/sbin"
     "/Applications/Ghostty.app/Contents/MacOS"
