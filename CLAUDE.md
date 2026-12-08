@@ -87,7 +87,8 @@ the README table: the `hosts-documented` check fails otherwise.
   filetype has no parser. Quick loop:
   `nvim --headless --clean -l checks/nvim-languages.lua config/nvim`
 - **config/rex/** - Rex terminal config (`init.lua`, custom actions) and
-  `scripts/watch.lua`, the event watcher a launchd agent runs. Wired up, with
+  `scripts/watch.lua`, the event watcher a launchd agent runs. Both read session
+  layout snapshots through `scripts/layouts.lua`. Wired up, with
   the `rex-status` helper, in `home-manager/programs/rex.nix`. Check a change
   with `rex config check config/rex/init.lua` before rebuilding.
 - Claude Code skills and agents are NOT here: they live in the private

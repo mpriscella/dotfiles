@@ -4,13 +4,8 @@
 local TERMINAL = "com.superlogical.terminal"
 local SHELL = "com.superlogical.terminal.shell"
 
--- Must match LAYOUT_DIR and snapshot_path in scripts/watch.lua, which writes
--- the snapshots that restore_layout reads.
-local LAYOUT_DIR = os.getenv("HOME") .. "/.local/state/rex/layouts"
-
-local function snapshot_path(session_label)
-  return LAYOUT_DIR .. "/" .. session_label:gsub("[^%w._-]", "_") .. ".json"
-end
+-- Snapshots that scripts/watch.lua saves and restore_layout reads.
+local layouts = require("scripts.layouts")
 
 -- The directory a terminal last reported, as a plain path. Terminals report
 -- a file:// URL, percent-encoded.
@@ -121,11 +116,8 @@ rex.action{
       name = view.label
     end
 
-    local f = io.open(snapshot_path(name))
-    if not f then error("no saved layout for " .. name, 0) end
-    local snap, derr = rex.json.decode(f:read("*a"))
-    f:close()
-    if not snap then error(derr, 0) end
+    local snap, lerr = layouts.load(name)
+    if not snap then error(lerr, 0) end
 
     local created = {}
     for _, w in ipairs(snap.windows or {}) do
