@@ -47,11 +47,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1789227986,
-        "narHash": "sha256-IUzDj+P+SChxzz3XQFADVuPQFAxMABz8crFjA3SRo9E=",
+        "lastModified": 1796766417,
+        "narHash": "sha256-i7bllNzBvVQJXDmR8qZnlztYmMtuKnUs0FGdoS+1sQo=",
         "owner": "mpriscella",
         "repo": "nix-packages",
-        "rev": "6a76fb17b25636552c64be93a81e1d3a04271564",
+        "rev": "f5a549e05edc79c6bb808f757e1d9f4902dc1c89",
         "type": "github"
       },
       "original": {
