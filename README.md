@@ -133,10 +133,11 @@ started from fish stays bash.
 ├── home-manager/          # Home Manager modules
 │   ├── home.nix           # Main home configuration
 │   ├── codespaces.nix     # Minimal profile for Codespaces / dev containers
-│   ├── modules/           # Cross-profile modules (neovim, php)
+│   ├── modules/           # Shared modules (core, identity, neovim, php, rust)
 │   └── programs/          # Program-specific configs
 ├── nix-darwin/            # nix-darwin system configuration
 ├── config/                # Application configs (nvim, ghostty, etc.)
+├── checks/                # Flake check scripts (nvim language manifest)
 ├── secrets/               # Encrypted secrets (sops)
 └── docs/                  # Documentation
 ```

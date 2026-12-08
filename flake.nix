@@ -319,15 +319,38 @@
 
     checks = forAllSystems (
       system: let
+        pkgs = nixpkgs.legacyPackages.${system};
+
+        # Runs checks/nvim-languages.lua with a Home Manager profile's bin/ on
+        # PATH: every binary the Neovim language manifest
+        # (config/nvim/lua/custom/languages.lua) declares must resolve there,
+        # and every formatted filetype must have a treesitter parser. The
+        # profile's own neovim runs it, so nothing else enters the PATH.
+        nvimLanguagesCheck = homePath:
+          pkgs.runCommand "nvim-languages" {} ''
+            HOME=$TMPDIR PATH=${homePath}/bin \
+              nvim --headless --clean -l ${./checks/nvim-languages.lua} ${./config/nvim}
+            touch $out
+          '';
+
+        linuxHome = mkHomeConfiguration {
+          system = system;
+          username = "mpriscella";
+        };
+
         macosChecks = nixpkgs.lib.optionalAttrs (nixpkgs.lib.hasInfix "darwin" system) (
           nixpkgs.lib.mapAttrs (_: cfg: cfg.system) self.darwinConfigurations
+          // {
+            # Every darwin host shares one Home Manager profile; check one.
+            nvim-languages = let
+              cfg = self.darwinConfigurations."macbook-pro-m5".config;
+            in
+              nvimLanguagesCheck cfg.home-manager.users.${cfg.system.primaryUser}.home.path;
+          }
         );
         linuxChecks = nixpkgs.lib.optionalAttrs (nixpkgs.lib.hasInfix "linux" system) {
-          linux =
-            (mkHomeConfiguration {
-              system = system;
-              username = "mpriscella";
-            }).activationPackage;
+          linux = linuxHome.activationPackage;
+          nvim-languages = nvimLanguagesCheck linuxHome.config.home.path;
           codespaces =
             (mkHomeConfiguration {
               system = system;

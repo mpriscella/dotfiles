@@ -11,7 +11,12 @@
     config.allowUnfree = true;
   };
 
-  language_servers = [
+  # Language servers, formatters and linters the editor runs. The binary each
+  # one needs is declared in config/nvim/lua/custom/languages.lua, and the
+  # `nvim-languages` flake check fails if one isn't on the profile's PATH.
+  # Toolchains that are more than editor support (PHP, Rust) have their own
+  # module instead.
+  editor_tools = [
     pkgs.alejandra
     pkgs.bash-language-server
     pkgs.emmet-language-server
@@ -20,6 +25,7 @@
     pkgs.lua-language-server
     pkgs.markdownlint-cli
     pkgs.nixd
+    pkgs.prettierd
     pkgs.python313Packages.python-lsp-server
     pkgs.shellcheck
     pkgs.tailwindcss-language-server
@@ -52,7 +58,14 @@ in {
     recursive = true;
   };
 
-  home.packages = [pkgs-unstable.neovim] ++ language_servers;
+  home.packages =
+    [
+      pkgs-unstable.neovim
+      # What the snacks pickers and grep shell out to.
+      pkgs.fd
+      pkgs.ripgrep
+    ]
+    ++ editor_tools;
 
   home.sessionVariables.EDITOR = "nvim";
 }

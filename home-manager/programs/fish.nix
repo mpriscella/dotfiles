@@ -1,9 +1,13 @@
 {
   config,
   lib,
+  pkgs,
   system,
   ...
 }: {
+  # For the `cat` alias below.
+  home.packages = [pkgs.bat];
+
   programs.fish = {
     enable = true;
 

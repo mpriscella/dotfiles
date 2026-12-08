@@ -3,10 +3,8 @@ return {
 	event = { "BufReadPre", "BufNewFile" },
 	config = function()
 		local lint = require("lint")
-		lint.linters_by_ft = {
-			markdown = { "markdownlint" },
-			php = { "mago_lint" },
-		}
+		-- From the language manifest (lua/custom/languages.lua).
+		lint.linters_by_ft = require("custom.languages").linters_by_ft()
 
 		-- `mago guard` (architectural/layer rules) has no builtin nvim-lint
 		-- definition; it shares mago_lint's short reporting format.

@@ -1,10 +1,13 @@
 {
+  config,
   pkgs,
   lib,
-  gpgSigningKey,
-  userConfig,
   ...
-}: {
+}: let
+  identity = config.identity;
+in {
+  imports = [../modules/identity.nix];
+
   programs.jujutsu = {
     enable = true;
 
@@ -34,8 +37,8 @@
           "git_push_bookmark" = ''"mpriscella/push-" ++ change_id.short()'';
         };
         user = {
-          name = userConfig.name;
-          email = userConfig.email;
+          name = identity.name;
+          email = identity.email;
         };
         ui = {
           default-command = "log";
@@ -45,18 +48,19 @@
         };
       }
 
+      # Key selection lives in modules/identity.nix.
       {
-        # See git.nix: prefer an explicit key ID, else let GPG resolve the key
-        # from the committer email so an install-time generated key is used.
-        signing = {
-          behavior = "own";
-          backend = "gpg";
-          key =
-            if (gpgSigningKey != null && gpgSigningKey != "")
-            then gpgSigningKey
-            else userConfig.email;
-          backends.gpg.program = "${pkgs.gnupg}/bin/gpg";
-        };
+        signing =
+          if identity.signing.enable
+          then {
+            behavior = "own";
+            backend = "gpg";
+            key = identity.signing.key;
+            backends.gpg.program = "${pkgs.gnupg}/bin/gpg";
+          }
+          # Not jj's default ("keep"), which re-signs commits that were
+          # already signed and would fail with no key to sign them with.
+          else {behavior = "drop";};
       }
     ];
   };
