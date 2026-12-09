@@ -25,9 +25,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Packages not in nixpkgs (laravel-lsp, laravel-cloud-cli), kept in their
-    # own flake so other repos can consume them without inheriting everything
-    # above. Applied below as an overlay.
+    # Packages not in nixpkgs (laravel-cli, laravel-lsp, laravel-cloud-cli),
+    # kept in their own flake so other repos can consume them without
+    # inheriting everything above. Applied below as an overlay.
     nix-packages = {
       url = "github:mpriscella/nix-packages";
       inputs.nixpkgs.follows = "nixpkgs";
