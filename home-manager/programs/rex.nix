@@ -121,13 +121,14 @@ in {
       '';
 
       # scripts/watch.lua: directory labels, crash notifications, and layout
-      # snapshots for every session. The script is referenced by its store
-      # path so a change to it changes the plist and restarts the agent.
+      # snapshots for every session. The scripts directory is referenced by
+      # its store path, so the watcher can require layouts.lua beside it and
+      # a change to either file changes the plist and restarts the agent.
       # Exits when the Rex server isn't running; launchd retries.
       launchd.agents.rex-watch = {
         enable = true;
         config = {
-          ProgramArguments = [rexBin "do" "--all" "${../../config/rex/scripts/watch.lua}"];
+          ProgramArguments = [rexBin "do" "--all" "${../../config/rex/scripts}/watch.lua"];
           RunAtLoad = true;
           KeepAlive = true;
           ThrottleInterval = 30;

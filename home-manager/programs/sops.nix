@@ -1,10 +1,10 @@
 {
   config,
   lib,
-  system,
+  pkgs,
   ...
 }: let
-  isDarwin = lib.hasInfix "darwin" system;
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   ageKeyFile =
     if isDarwin
     then "${config.home.homeDirectory}/Library/Application Support/sops/age/keys.txt"

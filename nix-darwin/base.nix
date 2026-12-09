@@ -127,6 +127,9 @@
     };
 
     casks = [
+      # Not from nixpkgs: codex ships every few days and nixpkgs trails it by
+      # weeks. Update with `brew update && brew upgrade`.
+      "codex"
       "devtoys"
       "ghostty"
       # Previously installed with args.no_quarantine; Homebrew dropped that

@@ -1,11 +1,10 @@
 {pkgs, ...}: let
-  # One interpreter, named once, so composer, frankenphp, laravel and phpactor
-  # all follow nixpkgs' default PHP together. Pinning a version here (e.g.
-  # php85) and overriding the PHP apps to match is only worth it to stay behind
-  # a newer default: frankenphp then rebuilds PHP from source (it needs an
-  # embed+ZTS variant), and mismatched apps break, because their wrappers
-  # export PHP_INI_SCAN_DIR for their own interpreter and child `php`
-  # processes inherit it.
+  # One interpreter, named once, so composer, laravel and phpactor all follow
+  # nixpkgs' default PHP together. Pinning a version here (e.g. php85) means
+  # overriding the PHP apps to match, and mismatched apps break, because their
+  # wrappers export PHP_INI_SCAN_DIR for their own interpreter and child `php`
+  # processes inherit it. frankenphp isn't installed globally: it needs its
+  # own embed+ZTS PHP build, so projects that use it add it to their flake.
   php = pkgs.php;
 in {
   home.file = {
@@ -27,7 +26,6 @@ in {
     # Runtimes and tooling
     php
     php.packages.composer
-    pkgs.frankenphp
     pkgs.laravel
     pkgs.laravel-cloud-cli
     pkgs.blade-formatter

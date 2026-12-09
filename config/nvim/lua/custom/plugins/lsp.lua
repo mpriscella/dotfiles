@@ -112,9 +112,11 @@ return {
       "*.k8s.{yml,yaml}",
     }
 
-    local language_servers = {
-      -- https://github.com/bash-lsp/bash-language-server
-      bashls = {},
+    -- Per-server settings. Which servers are enabled is the language
+    -- manifest's call (lua/custom/languages.lua), which also records the
+    -- binary each one runs; a server with no entry here gets lspconfig's
+    -- defaults.
+    local server_settings = {
       -- https://github.com/olrtg/emmet-language-server
       -- HTML/Tailwind abbreviation expansion in blade templates (and the
       -- usual web filetypes). Overriding `filetypes` replaces the server
@@ -123,7 +125,6 @@ return {
         filetypes = { "blade", "html", "css", "scss", "javascriptreact", "typescriptreact", "vue" },
       },
       -- https://github.com/golang/tools/tree/master/gopls
-      -- Shells out to the `go` toolchain (packaged in home.nix).
       -- https://github.com/golang/tools/blob/master/gopls/doc/settings.md
       gopls = {
         settings = {
@@ -213,29 +214,33 @@ return {
             formatting = {
               command = { "alejandra" },
             },
-            options = {
-              darwin = {
-                expr = '(builtins.getFlake ("git+file://" + toString ./.)).darwinConfigurations."macbook-pro-m5".options',
-              },
-              home_manager = {
-                expr = '(builtins.getFlake ("git+file://" + toString ./.)).homeConfigurations."linux".options',
-              },
-            },
+            -- Options come from the first host of each kind, whatever it's
+            -- called, so renaming a host in flake.nix doesn't break completion.
+            -- Any Home Manager host has every option this repo declares: the
+            -- only one that declares any, modules/identity.nix, is in all of
+            -- them.
+            options = (function()
+              local function first(kind)
+                return 'let c = (builtins.getFlake ("git+file://" + toString ./.)).' .. kind
+                  .. "; in c.${builtins.head (builtins.attrNames c)}.options"
+              end
+              return {
+                darwin = { expr = first("darwinConfigurations") },
+                home_manager = { expr = first("homeConfigurations") },
+              }
+            end)(),
           }
         },
       },
       -- https://github.com/phpactor/phpactor
       -- mago owns diagnostics (see lint.lua); phpactor's are disabled via
-      -- ~/.config/phpactor/phpactor.json (managed in home-manager/home.nix).
+      -- ~/.config/phpactor/phpactor.json (managed in home-manager/modules/php.nix).
       -- init_options don't work for this: phpactor outsources diagnostics to
       -- a subprocess that only reads config files.
       phpactor = {},
-      -- https://github.com/python-lsp/python-lsp-server
-      pylsp = {},
       -- https://rust-analyzer.github.io
-      -- Not installed globally: each Rust project's flake provides it (via
-      -- direnv) so it stays matched to that project's rustc. Check-on-save
-      -- runs clippy instead of `cargo check` so lints show as diagnostics.
+      -- Check-on-save runs clippy instead of `cargo check` so lints show as
+      -- diagnostics.
       rust_analyzer = {
         settings = {
           ["rust-analyzer"] = {
@@ -243,10 +248,6 @@ return {
           },
         },
       },
-      -- https://github.com/swiftlang/sourcekit-lsp
-      sourcekit = {},
-      -- https://github.com/tailwindlabs/tailwindcss-intellisense
-      tailwindcss = {},
       -- https://github.com/hashicorp/terraform-ls
       -- Covers `terraform` and `terraform-vars` (Neovim 0.12 detects both from
       -- .tf/.tfvars natively). terraform-ls takes settings through
@@ -265,13 +266,6 @@ return {
           },
         },
       },
-      -- https://github.com/terraform-linters/tflint
-      -- tflint in language-server mode, alongside terraformls: terraform-ls
-      -- checks syntax and schema, tflint checks provider-specific rules
-      -- (invalid instance types, deprecated syntax, naming conventions).
-      -- Runs plugin rules only where the project ships a `.tflint.hcl` and
-      -- has run `tflint --init`; otherwise it applies the built-in ruleset.
-      tflint = {},
       -- https://github.com/typescript-language-server/typescript-language-server
       -- Loads @vue/typescript-plugin so tsserver can type-check the script
       -- blocks of .vue files (vue_ls hybrid mode only owns template/CSS and
@@ -290,13 +284,11 @@ return {
           } or nil,
         },
       },
-      -- https://github.com/vuejs/language-tools
-      -- Hybrid mode (3.x): vue_ls only serves the template/style parts of
-      -- SFCs (and the Vue embedded in Slidev decks' components); TypeScript
-      -- inside .vue files is served by ts_ls via @vue/typescript-plugin
-      -- (see ts_ls above). nvim-lspconfig's bundled vue_ls config wires up
-      -- the tsserver/request forwarding between the two.
-      vue_ls = {},
+      -- vue_ls needs no settings. Hybrid mode (3.x): it only serves the
+      -- template/style parts of SFCs (and the Vue embedded in Slidev decks'
+      -- components); TypeScript inside .vue files is served by ts_ls via
+      -- @vue/typescript-plugin (see ts_ls above). nvim-lspconfig's bundled
+      -- vue_ls config wires up the tsserver/request forwarding between them.
       -- https://github.com/redhat-developer/yaml-language-server
       -- Schema-driven completion, hover, and validation for plain YAML.
       -- Attaches to `yaml`, `yaml.docker-compose`, `yaml.gitlab`, and
@@ -343,9 +335,23 @@ return {
     -- workspace root, which lua-language-server auto-discovers and merges over
     -- the settings above. No editor-side detection needed.
 
-    for server, config in pairs(language_servers) do
-      vim.lsp.config(server, config)
+    local languages = require("custom.languages")
+    for _, server in ipairs(languages.servers()) do
+      if server_settings[server] then
+        vim.lsp.config(server, server_settings[server])
+      end
       vim.lsp.enable(server)
+    end
+
+    -- Settings for a server the manifest doesn't enable are dead config;
+    -- say so rather than let them rot.
+    for server in pairs(server_settings) do
+      if not languages.tools.servers[server] then
+        vim.notify(
+          ("lsp.lua has settings for %s, which languages.lua doesn't declare"):format(server),
+          vim.log.levels.WARN
+        )
+      end
     end
   end,
 }

@@ -12,12 +12,8 @@ local TERMINAL = "com.superlogical.terminal"
 local SHELL = "com.superlogical.terminal.shell"
 local HOME = os.getenv("HOME")
 
--- Must match LAYOUT_DIR and snapshot_path in actions.lua.
-local LAYOUT_DIR = HOME .. "/.local/state/rex/layouts"
-
-local function snapshot_path(session_label)
-  return LAYOUT_DIR .. "/" .. session_label:gsub("[^%w._-]", "_") .. ".json"
-end
+-- Where snapshots go and their format: shared with restore_layout (actions.lua).
+local layouts = require("layouts")
 
 -- Terminals report their directory as a percent-encoded file:// URL.
 local function url_path(url)
@@ -102,17 +98,7 @@ local function snapshot(session_id)
   end
   if #windows == 0 then return end
 
-  local text = rex.json.encode({
-    session  = view.label,
-    saved_at = os.date("!%Y-%m-%dT%H:%M:%SZ"),
-    windows  = windows,
-  }, { indent = true })
-  local path = snapshot_path(view.label)
-  local f = io.open(path .. ".tmp", "w")
-  if not f then return end
-  f:write(text)
-  f:close()
-  os.rename(path .. ".tmp", path)
+  layouts.save(view.label, windows)
 end
 
 -- Layout changes arrive in bursts; save once things settle.
@@ -124,8 +110,6 @@ local function schedule_snapshot(session_id)
     snapshot(session_id)
   end)
 end
-
-rex.exec({ "mkdir", "-p", LAYOUT_DIR })
 
 rex.on("session_view_changed", function(ctx, ev)
   schedule_snapshot(ctx.session_id)

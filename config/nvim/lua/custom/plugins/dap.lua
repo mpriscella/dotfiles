@@ -38,17 +38,20 @@ return {
   config = function()
     local dap = require("dap")
     local dapui = require("dapui")
+    -- Adapter binaries are declared in the language manifest, which the
+    -- nvim-languages flake check resolves against the Nix-built PATH.
+    local languages = require("custom.languages")
 
     dapui.setup()
     dap.listeners.after.event_initialized["dapui_config"] = function() dapui.open() end
     dap.listeners.before.event_terminated["dapui_config"] = function() dapui.close() end
     dap.listeners.before.event_exited["dapui_config"] = function() dapui.close() end
 
-    -- php-debug-adapter is a home-manager wrapper around vscode-php-debug
-    -- (see home.nix). Guest Xdebug connects back on the standard port 9003.
+    -- A home-manager wrapper around vscode-php-debug (see php.nix). Guest
+    -- Xdebug connects back on the standard port 9003.
     dap.adapters.php = {
       type = "executable",
-      command = "php-debug-adapter",
+      command = languages.adapter_bin("php"),
     }
     dap.configurations.php = {
       {
@@ -59,14 +62,15 @@ return {
       },
     }
 
-    -- lldb-dap ships with pkgs.lldb (see home.nix). Zig puts binaries in
-    -- zig-out/bin by default, hence the prompt's prefill. Debug info needs a
-    -- non-stripped build (zig build's default Debug mode is fine).
+    -- lldb-dap ships with pkgs.lldb (see home.nix) and serves Zig and Rust.
     dap.adapters.lldb = {
       type = "executable",
-      command = "lldb-dap",
+      command = languages.adapter_bin("lldb"),
       name = "lldb",
     }
+    -- Zig puts binaries in zig-out/bin by default, hence the prompt's
+    -- prefill. Debug info needs a non-stripped build (zig build's default
+    -- Debug mode is fine).
     dap.configurations.zig = {
       {
         name = "Launch binary",

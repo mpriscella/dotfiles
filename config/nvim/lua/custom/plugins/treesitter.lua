@@ -11,49 +11,13 @@ return {
       },
     },
     config = function()
-      require('nvim-treesitter').install({
-        'bash',
-        'blade',
-        'c',
-        'css',
-        'diff',
-        'fish',
-        'go',
-        'gomod',
-        'gosum',
-        -- Go templates outside a chart (helmfile.gotmpl, `helm template`
-        -- scratch files). `helm` below is the chart dialect of the same
-        -- grammar and injects yaml between the actions.
-        'gotmpl',
-        -- Terragrunt/Packer/Nomad `.hcl`; `terraform` below only claims
-        -- .tf/.tfvars.
-        'hcl',
-        'helm',
-        'html',
-        'http',
-        'javascript',
-        'json',
-        'lua',
-        'luadoc',
-        'markdown',
-        'markdown_inline',
-        'nix',
-        'php',
-        'python',
-        'query',
-        'regex',
-        'scss',
-        'terraform',
-        'typescript',
-        'zig',
-        'vim',
-        'vimdoc',
-        'vue',
-        -- Kubernetes manifests, chart values.yaml, workflows. Neovim's
-        -- built-in ft→lang fallback maps the compound `yaml.helm-values`
-        -- filetype (set by helm-ls.nvim) onto this parser too.
-        'yaml',
-      })
+      -- Parsers and the filetype→parser mappings come from the language
+      -- manifest (lua/custom/languages.lua).
+      local languages = require('custom.languages')
+      for ft, parser in pairs(languages.parser_for_filetype) do
+        vim.treesitter.language.register(parser, ft)
+      end
+      require('nvim-treesitter').install(languages.parsers())
 
       vim.api.nvim_create_autocmd('FileType', {
         callback = function(args)
