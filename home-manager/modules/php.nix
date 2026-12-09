@@ -20,13 +20,14 @@ in {
     '';
   };
 
-  # laravel-cloud-cli and laravel-lsp below are not from nixpkgs — they come
-  # from github:mpriscella/nix-packages, applied as an overlay in flake.nix.
+  # laravel-cli, laravel-cloud-cli and laravel-lsp below are not from nixpkgs —
+  # they come from github:mpriscella/nix-packages, applied as an overlay in
+  # flake.nix.
   home.packages = [
     # Runtimes and tooling
     php
     php.packages.composer
-    pkgs.laravel
+    pkgs.laravel-cli # Standalone Rust CLI; replaces nixpkgs' Composer installer.
     pkgs.laravel-cloud-cli
     pkgs.blade-formatter
 
