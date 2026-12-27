@@ -30,8 +30,10 @@
       modify the relevant Nix module in the dotfiles repo and rebuild with
       `nh darwin switch -H <host>`.
 
-      The one exception is the Claude Code executable itself: it comes from
-      the native installer and auto-updates in ~/.local/bin. This CLAUDE.md
+      The exceptions are the Claude Code executable itself, which comes from
+      the native installer and auto-updates in ~/.local/bin, and Codex,
+      which is installed with `npm install -g @openai/codex` into
+      ~/.npm-global (NPM_CONFIG_PREFIX is set by Nix). This CLAUDE.md
       is still managed by Nix, but ~/.claude/settings.json is NOT: Claude
       Code owns it, so edit it directly. My skills and agents are NOT in
       dotfiles either: they're the `toolbox` plugin in the private
