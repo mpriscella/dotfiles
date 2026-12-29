@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.6.0](https://github.com/mpriscella/dotfiles/compare/v3.5.0...v3.6.0) (2026-12-29)
+
+
+### Features
+
+* Add mlx-lm to the agent worker ([#129](https://github.com/mpriscella/dotfiles/issues/129)) ([3aaacad](https://github.com/mpriscella/dotfiles/commit/3aaacad57897214a762352e65c5850db72e88693))
+* Forward Vite alongside a Laravel forward in Rex ([#130](https://github.com/mpriscella/dotfiles/issues/130)) ([582562a](https://github.com/mpriscella/dotfiles/commit/582562a521fbd7392883d4f6ae9d61f53b0510de))
+* Install Codex with npm instead of Homebrew and nixpkgs ([#128](https://github.com/mpriscella/dotfiles/issues/128)) ([3842234](https://github.com/mpriscella/dotfiles/commit/38422341698ab6c914ead33d58395ad2ecb27741))
+
 ## [3.5.0](https://github.com/mpriscella/dotfiles/compare/v3.4.0...v3.5.0) (2026-12-09)
 
 
