@@ -19,4 +19,11 @@
     echo "disabling system sleep (including lid close)..." >&2
     pmset -a disablesleep 1
   '';
+
+  # Local LLMs on Apple Silicon (mlx_lm.chat, mlx_lm.generate,
+  # mlx_lm.server). Models download to ~/.cache/huggingface on first use.
+  # From Homebrew, not nixpkgs: nixpkgs builds mlx with MLX_BUILD_METAL off
+  # (Apple's Metal compiler isn't available in the sandbox), so it runs on
+  # the CPU only and is unusably slow.
+  homebrew.brews = ["mlx-lm"];
 }
