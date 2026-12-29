@@ -57,7 +57,7 @@
     # entry says why it's here and when to drop it.
     unstableOverlay = final: prev: let
       # One evaluation of nixpkgs-unstable per package set, with the base
-      # set's allowUnfree (codex is unfree).
+      # set's allowUnfree.
       unstable = import nixpkgs-unstable {
         system = prev.stdenv.hostPlatform.system;
         config.allowUnfree = prev.config.allowUnfree or false;
@@ -71,10 +71,6 @@
       # The editor tracks unstable on purpose (the config uses new Neovim
       # APIs as they land). Permanent.
       inherit (unstable) neovim;
-
-      # nixpkgs trails upstream releases by weeks. Linux only: on macOS codex
-      # is a Homebrew cask (nix-darwin/base.nix). Permanent.
-      inherit (unstable) codex;
     };
 
     overlays = [nix-packages.overlays.default unstableOverlay];
